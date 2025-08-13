@@ -1,0 +1,42 @@
+<!--
+ * @Author: 徐佳德 1404577549@qq.com
+ * @Date: 2025-08-01 09:01:11
+ * @LastEditors: 徐佳德 1404577549@qq.com
+ * @LastEditTime: 2025-08-07 09:31:29
+ * @FilePath: \1.Hello World\index.html
+ * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./js/csinterface.js"></script>
+</head>
+
+<body class="app">
+    <div class="header">
+        <p class="subtitle">Adobe CEP 扩展工具</p>
+        <p class="color-mode">🎨 CMYK颜色分析模式</p>
+        <p class="color-info">💡 基于CMYK色彩空间分析，更适合印刷需求</p>
+    </div>
+    
+    <div class="button-container">
+        <button id="uploadBtn" class="btn btn-primary">📁 上传TXT文件</button>
+        <button id="generateTextBtn" class="btn btn-secondary" style="display: none;">✨ 一键生成定制文字</button>
+        <button id="findLayerBtn" class="btn btn-secondary" style="display: none;">🔍 查找图层</button>
+        <button id="deleteWhiteLayersBtn" class="btn btn-danger">🗑️ 删除白色图层</button>
+    </div>
+    
+    <input type="file" id="fileInput" class="file-input" accept=".txt">
+    
+    <div id="resultContainer" class="result-container" style="display: none;">
+        <div id="charStats" class="char-stats"></div>
+    </div>
+
+    <script src="./script.js"></script>
+</body>
+
+</html>
