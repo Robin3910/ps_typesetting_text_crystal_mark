@@ -45,6 +45,7 @@
      defaults write com.adobe.CSXS.11 PlayerDebugMode 1
      ```
   具体调试操作请参考https://zhuanlan.zhihu.com/p/559290141该文章（非开发人员课跳过此步）
+  
 3. **重启Adobe应用**
    - 关闭所有Adobe应用程序
    - 重新打开目标Adobe应用
