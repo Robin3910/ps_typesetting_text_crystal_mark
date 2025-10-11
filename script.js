@@ -9,41 +9,6 @@ try {
     alert('插件初始化失败，请确保在Adobe应用程序中运行此插件');
 }
 
-// 测试CMYK转换函数
-function testCmykConversion() {
-    console.log('测试CMYK转换函数...');
-    
-    // 测试红色
-    const redCmyk = rgbToCmyk(255, 0, 0);
-    console.log('红色 RGB(255,0,0) -> CMYK:', redCmyk);
-    
-    // 测试绿色
-    const greenCmyk = rgbToCmyk(0, 255, 0);
-    console.log('绿色 RGB(0,255,0) -> CMYK:', greenCmyk);
-    
-    // 测试蓝色
-    const blueCmyk = rgbToCmyk(0, 0, 255);
-    console.log('蓝色 RGB(0,0,255) -> CMYK:', blueCmyk);
-    
-    // 测试黑色
-    const blackCmyk = rgbToCmyk(0, 0, 0);
-    console.log('黑色 RGB(0,0,0) -> CMYK:', blackCmyk);
-    
-    // 测试白色
-    const whiteCmyk = rgbToCmyk(255, 255, 255);
-    console.log('白色 RGB(255,255,255) -> CMYK:', whiteCmyk);
-    
-    // 测试转换回RGB
-    const redRgb = cmykToRgb(redCmyk.c, redCmyk.m, redCmyk.y, redCmyk.k);
-    console.log('红色 CMYK -> RGB:', redRgb);
-}
-
-// 页面加载时运行测试
-document.addEventListener('DOMContentLoaded', function() {
-    testCmykConversion();
-});
-
-
 
 // 文件上传处理逻辑
 const uploadBtn = document.getElementById("uploadBtn");
@@ -68,6 +33,15 @@ const TEXT_CONFIG = {
     startX: 340,            // 起始X位置（像素）
     startY: 270,            // 起始Y位置（像素）
     maxPerRow: 4           // 每行最大文字数量
+};
+
+// 特殊pcs商品属性配置
+// 当订单包含逗号分隔的定制文字时，如果商品属性匹配以下配置，制作数量会除以对应的除数
+const PCS_ATTRIBUTES_CONFIG = {
+    '6pcs': 6,    // 6pcs商品属性：制作数量除以6
+    '2pcs': 2,    // 2pcs商品属性：制作数量除以2
+    '3pc': 3,     // 3pc商品属性：制作数量除以3
+    
 };
 
 
@@ -689,18 +663,31 @@ function generateCustomText(orderData) {
                         const textItems = customText.includes(',') ? customText.split(',').map(item => item.trim()) : [customText];
                         const productAttribute = order['商品属性'] || '';
                         
-                        // 特殊逻辑：如果商品属性是3pc且有逗号分隔，只打印一次所有文字
-                        let actualQuantity;
-                        if (textItems.length > 1 && productAttribute.toLowerCase().includes('3pc')) {
-                            actualQuantity = textItems.length; // 只打印一次所有文字
-                            console.log(`订单 ${order['订单编号']} 检测到3pc商品属性，逗号分隔文字只打印一次: ${textItems.join(', ')}`);
-                        } else {
-                            actualQuantity = textItems.length > 1 ? (textItems.length * quantity) : quantity; // 有逗号分隔按制作数量重复打印
+                        // 检查是否为特殊pcs商品属性并获取除数（根据配置）
+                        let pcsCount = 0;
+                        if (textItems.length > 1) {
+                            const attributeLower = productAttribute.toLowerCase();
+                            // 遍历配置对象，检查商品属性是否匹配
+                            for (const [keyword, divisor] of Object.entries(PCS_ATTRIBUTES_CONFIG)) {
+                                if (attributeLower.includes(keyword.toLowerCase())) {
+                                    pcsCount = divisor;
+                                    break; // 找到第一个匹配就退出
+                                }
+                            }
                         }
                         
-                        // 判断是否需要按制作数量重复打印
-                        const shouldRepeatByQuantity = !(textItems.length > 1 && productAttribute.toLowerCase().includes('3pc'));
-                        generateTextInPhotoshop(customText, quantity, selectedColor, order['订单编号'], globalTextIndex, categoryName, sizeInfo, order['商品属性'], shouldRepeatByQuantity);
+                        // 特殊逻辑：如果商品属性是6pcs/2pcs/3pc且有逗号分隔，制作数量除以对应数值
+                        let actualQuantity;
+                        let dividedQuantity = quantity;
+                        if (pcsCount > 0) {
+                            dividedQuantity = Math.ceil(quantity / pcsCount);
+                            actualQuantity = textItems.length * dividedQuantity;
+                            console.log(`订单 ${order['订单编号']} 检测到特殊pcs商品属性(${productAttribute})，制作数量 ${quantity} 除以 ${pcsCount} = ${dividedQuantity}，逗号分隔文字各打印 ${dividedQuantity} 次`);
+                        } else {
+                            actualQuantity = textItems.length > 1 ? (textItems.length * quantity) : quantity;
+                        }
+                        
+                        generateTextInPhotoshop(customText, quantity, selectedColor, order['订单编号'], globalTextIndex, categoryName, sizeInfo, order['商品属性'], pcsCount);
                         globalTextIndex += actualQuantity; // 更新全局索引
                         processedCount++;
                     } else {
@@ -716,7 +703,7 @@ function generateCustomText(orderData) {
 }
 
 // 在Photoshop中生成文字
-function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex, categoryName, sizeInfo, productAttribute, shouldRepeatByQuantity = true) {
+function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex, categoryName, sizeInfo, productAttribute, pcsCount = 0) {
     // 使用全局的cs变量
     if (!cs) {
         console.error('CSInterface未初始化');
@@ -793,50 +780,33 @@ function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex,
                 var pixelsPerCm = docResolution / 2.54; // 1英寸 = 2.54厘米
                 
                 if (totalItems > 1) {
-                    // 如果有逗号分隔，根据shouldRepeatByQuantity决定是否按制作数量重复打印
-                    if (${shouldRepeatByQuantity}) {
-                        // 按制作数量重复打印每个分隔内容
-                        for (var i = 0; i < ${quantity}; i++) {
-                            for (var j = 0; j < totalItems; j++) {
-                                var globalIndex = globalStartIndex + (i * totalItems) + j;
-                                var row = Math.floor(globalIndex / maxPerRow);
-                                var col = globalIndex % maxPerRow;
-                                var posXPixels = startX + (col * spacingX);
-                                var posYPixels = startY + (row * spacingY);
-                                var posXCm = posXPixels / pixelsPerCm;
-                                var posYCm = posYPixels / pixelsPerCm;
-                                var textLayer = doc.artLayers.add();
-                                textLayer.kind = LayerKind.TEXT;
-                                textLayer.textItem.contents = textItems[j];
-                                textLayer.textItem.position = [posXCm, posYCm];
-                                textLayer.textItem.size = fontSize;
-                                textLayer.textItem.font = fontFamily;
-                                textLayer.textItem.color = textColor;
-                                textLayer.name = "定制文字_" + textItems[j] + "_" + (i + 1) + "_" + (j + 1);
-                            }
-                        }
-                    } else {
-                        // 3pc商品属性：制作数量除以3，每个文字按除以3后的数量打印
-                        var dividedQuantity = Math.ceil(${quantity} / 3);
-                        for (var i = 0; i < dividedQuantity; i++) {
-                            for (var j = 0; j < totalItems; j++) {
-                                var globalIndex = globalStartIndex + (i * totalItems) + j;
-                                var row = Math.floor(globalIndex / maxPerRow);
-                                var col = globalIndex % maxPerRow;
-                                var posXPixels = startX + (col * spacingX);
-                                var posYPixels = startY + (row * spacingY);
-                                var posXCm = posXPixels / pixelsPerCm;
-                                var posYCm = posYPixels / pixelsPerCm;
-                                
-                                var textLayer = doc.artLayers.add();
-                                textLayer.kind = LayerKind.TEXT;
-                                textLayer.textItem.contents = textItems[j];
-                                textLayer.textItem.position = [posXCm, posYCm];
-                                textLayer.textItem.size = fontSize;
-                                textLayer.textItem.font = fontFamily;
-                                textLayer.textItem.color = textColor;
-                                textLayer.name = "定制文字_" + textItems[j] + "_" + (i + 1) + "_" + (j + 1);
-                            }
+                    // 如果有逗号分隔，根据pcsCount决定打印数量
+                    var pcsCount = ${pcsCount};
+                    var printQuantity = ${quantity};
+                    
+                    if (pcsCount > 0) {
+                        // 特殊pcs商品属性（6pcs/2pcs/3pc）：制作数量除以对应数值
+                        printQuantity = Math.ceil(${quantity} / pcsCount);
+                    }
+                    
+                    // 按计算后的数量重复打印每个分隔内容
+                    for (var i = 0; i < printQuantity; i++) {
+                        for (var j = 0; j < totalItems; j++) {
+                            var globalIndex = globalStartIndex + (i * totalItems) + j;
+                            var row = Math.floor(globalIndex / maxPerRow);
+                            var col = globalIndex % maxPerRow;
+                            var posXPixels = startX + (col * spacingX);
+                            var posYPixels = startY + (row * spacingY);
+                            var posXCm = posXPixels / pixelsPerCm;
+                            var posYCm = posYPixels / pixelsPerCm;
+                            var textLayer = doc.artLayers.add();
+                            textLayer.kind = LayerKind.TEXT;
+                            textLayer.textItem.contents = textItems[j];
+                            textLayer.textItem.position = [posXCm, posYCm];
+                            textLayer.textItem.size = fontSize;
+                            textLayer.textItem.font = fontFamily;
+                            textLayer.textItem.color = textColor;
+                            textLayer.name = "定制文字_" + textItems[j] + "_" + (i + 1) + "_" + (j + 1);
                         }
                     }
                 } else {
