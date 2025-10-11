@@ -1,6 +1,4 @@
-function createNewDoc() {
-    app.documents.add(1024, 1024, 72, "HelloWord", NewDocumentMode.RGB);
-}
+
 
 // 创建智能对象图层
 function createSmartObjectWithCenteredText(textContent, textColor, fontSize, rectWidthCm, rectHeightCm, rectXCm, rectYCm, layerName, hasBorder) {

@@ -33,7 +33,7 @@
                 </Lifecycle>
                 <UI>
                     <Type>Panel</Type>
-                    <Menu>文字类目插件</Menu>
+                    <Menu>水晶标插件</Menu>
                     <Geometry>
                         <Size>
                             <Height>300</Height>

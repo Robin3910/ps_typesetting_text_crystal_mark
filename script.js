@@ -53,7 +53,7 @@ const fileInfo = document.getElementById("fileInfo");
 const charStats = document.getElementById("charStats");
 const generateTextBtn = document.getElementById("generateTextBtn");
 const findLayeBtn = document.getElementById("findLayerBtn");
-const duplicateDownBtn = document.getElementById("duplicateDownBtn");
+const duplicateBtn = document.getElementById("duplicateBtn");
 
 // 全局变量存储订单数据
 let globalOrderData = null;
@@ -62,10 +62,11 @@ let globalOrderData = null;
 // 文字生成配置
 const TEXT_CONFIG = {
     fontSize: 75,           // 默认字体大小（点）
+    defaultFont: 'AdobeHeitiStd-Regular', // 默认字体
     spacingX: 1800,         // X方向文字间距（像素，约12cm）
-    spacingY: 800,         // Y方向文字间距（像素，约10cm）
+    spacingY: 500,         // Y方向文字间距（像素，约5cm）
     startX: 340,            // 起始X位置（像素）
-    startY: 250,            // 起始Y位置（像素）
+    startY: 270,            // 起始Y位置（像素）
     maxPerRow: 4           // 每行最大文字数量
 };
 
@@ -131,11 +132,13 @@ findLayerBtn.addEventListener("click", function() {
     showLayerSearchDialog();
 });
 
-// 向下复制功能事件监听器
-duplicateDownBtn.addEventListener("click", function() {
-   
+// 多方向复制功能事件监听器
+duplicateBtn.addEventListener("click", function() {
+    // 获取用户选择的方向
+    const direction = document.getElementById("duplicateDirection").value;
     
-    duplicateLayerDown();
+    // 调用通用的复制函数
+    duplicateLayer(direction);
 });
 
 // 文件处理函数
@@ -621,10 +624,7 @@ function showImageModal(imageSrc) {
 }
 
 // 生成定制文字
-function generateCustomText(orderData) {
-    console.log('generateCustomText函数被调用');
-    console.log('orderData:', orderData);
-    
+function generateCustomText(orderData) {    
     if (!cs) {
         console.error('CSInterface未初始化');
         alert('插件未正确初始化，请重新加载');
@@ -687,9 +687,20 @@ function generateCustomText(orderData) {
                         
                         // 检查是否包含逗号，计算实际需要的位置数量
                         const textItems = customText.includes(',') ? customText.split(',').map(item => item.trim()) : [customText];
-                        const actualQuantity = textItems.length > 1 ? (textItems.length * quantity) : quantity; // 有逗号分隔按制作数量重复打印
+                        const productAttribute = order['商品属性'] || '';
                         
-                        generateTextInPhotoshop(customText, quantity, selectedColor, order['订单编号'], globalTextIndex, categoryName, sizeInfo, order['商品属性']);
+                        // 特殊逻辑：如果商品属性是3pc且有逗号分隔，只打印一次所有文字
+                        let actualQuantity;
+                        if (textItems.length > 1 && productAttribute.toLowerCase().includes('3pc')) {
+                            actualQuantity = textItems.length; // 只打印一次所有文字
+                            console.log(`订单 ${order['订单编号']} 检测到3pc商品属性，逗号分隔文字只打印一次: ${textItems.join(', ')}`);
+                        } else {
+                            actualQuantity = textItems.length > 1 ? (textItems.length * quantity) : quantity; // 有逗号分隔按制作数量重复打印
+                        }
+                        
+                        // 判断是否需要按制作数量重复打印
+                        const shouldRepeatByQuantity = !(textItems.length > 1 && productAttribute.toLowerCase().includes('3pc'));
+                        generateTextInPhotoshop(customText, quantity, selectedColor, order['订单编号'], globalTextIndex, categoryName, sizeInfo, order['商品属性'], shouldRepeatByQuantity);
                         globalTextIndex += actualQuantity; // 更新全局索引
                         processedCount++;
                     } else {
@@ -701,12 +712,11 @@ function generateCustomText(orderData) {
             }
         });
         
-        alert(`定制文字生成完成！\n成功处理: ${processedCount} 个订单\n错误: ${errorCount} 个订单`);
     });
 }
 
 // 在Photoshop中生成文字
-function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex, categoryName, sizeInfo, productAttribute) {
+function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex, categoryName, sizeInfo, productAttribute, shouldRepeatByQuantity = true) {
     // 使用全局的cs变量
     if (!cs) {
         console.error('CSInterface未初始化');
@@ -736,7 +746,7 @@ function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex,
     
     // 根据商品属性确定字体
     const getFontByAttribute = (attribute) => {
-        if (!attribute) return 'MicrosoftYaHei'; // 默认微软雅黑
+        if (!attribute) return TEXT_CONFIG.defaultFont; // 使用配置中的默认字体
         
         // 根据商品属性关键词匹配字体
         const attributeLower = attribute.toLowerCase();
@@ -752,7 +762,7 @@ function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex,
         } else if (attributeLower.includes('arial') || attributeLower.includes('arial')) {
             return 'Arial';
         } else {
-            return 'MicrosoftYaHei'; // 默认微软雅黑
+            return TEXT_CONFIG.defaultFont; // 使用配置中的默认字体
         }
     };
     
@@ -783,25 +793,50 @@ function generateTextInPhotoshop(text, quantity, color, orderNumber, startIndex,
                 var pixelsPerCm = docResolution / 2.54; // 1英寸 = 2.54厘米
                 
                 if (totalItems > 1) {
-                    // 如果有逗号分隔，按制作数量重复打印每个分隔内容
-                    for (var i = 0; i < ${quantity}; i++) {
-                        for (var j = 0; j < totalItems; j++) {
-                            var globalIndex = globalStartIndex + (i * totalItems) + j;
-                            var row = Math.floor(globalIndex / maxPerRow);
-                            var col = globalIndex % maxPerRow;
-                            var posXPixels = startX + (col * spacingX);
-                            var posYPixels = startY + (row * spacingY);
-                            var posXCm = posXPixels / pixelsPerCm;
-                            var posYCm = posYPixels / pixelsPerCm;
-                            
-                            var textLayer = doc.artLayers.add();
-                            textLayer.kind = LayerKind.TEXT;
-                            textLayer.textItem.contents = textItems[j];
-                            textLayer.textItem.position = [posXCm, posYCm];
-                            textLayer.textItem.size = fontSize;
-                            textLayer.textItem.font = fontFamily;
-                            textLayer.textItem.color = textColor;
-                            textLayer.name = "定制文字_" + textItems[j] + "_" + (i + 1) + "_" + (j + 1);
+                    // 如果有逗号分隔，根据shouldRepeatByQuantity决定是否按制作数量重复打印
+                    if (${shouldRepeatByQuantity}) {
+                        // 按制作数量重复打印每个分隔内容
+                        for (var i = 0; i < ${quantity}; i++) {
+                            for (var j = 0; j < totalItems; j++) {
+                                var globalIndex = globalStartIndex + (i * totalItems) + j;
+                                var row = Math.floor(globalIndex / maxPerRow);
+                                var col = globalIndex % maxPerRow;
+                                var posXPixels = startX + (col * spacingX);
+                                var posYPixels = startY + (row * spacingY);
+                                var posXCm = posXPixels / pixelsPerCm;
+                                var posYCm = posYPixels / pixelsPerCm;
+                                var textLayer = doc.artLayers.add();
+                                textLayer.kind = LayerKind.TEXT;
+                                textLayer.textItem.contents = textItems[j];
+                                textLayer.textItem.position = [posXCm, posYCm];
+                                textLayer.textItem.size = fontSize;
+                                textLayer.textItem.font = fontFamily;
+                                textLayer.textItem.color = textColor;
+                                textLayer.name = "定制文字_" + textItems[j] + "_" + (i + 1) + "_" + (j + 1);
+                            }
+                        }
+                    } else {
+                        // 3pc商品属性：制作数量除以3，每个文字按除以3后的数量打印
+                        var dividedQuantity = Math.ceil(${quantity} / 3);
+                        for (var i = 0; i < dividedQuantity; i++) {
+                            for (var j = 0; j < totalItems; j++) {
+                                var globalIndex = globalStartIndex + (i * totalItems) + j;
+                                var row = Math.floor(globalIndex / maxPerRow);
+                                var col = globalIndex % maxPerRow;
+                                var posXPixels = startX + (col * spacingX);
+                                var posYPixels = startY + (row * spacingY);
+                                var posXCm = posXPixels / pixelsPerCm;
+                                var posYCm = posYPixels / pixelsPerCm;
+                                
+                                var textLayer = doc.artLayers.add();
+                                textLayer.kind = LayerKind.TEXT;
+                                textLayer.textItem.contents = textItems[j];
+                                textLayer.textItem.position = [posXCm, posYCm];
+                                textLayer.textItem.size = fontSize;
+                                textLayer.textItem.font = fontFamily;
+                                textLayer.textItem.color = textColor;
+                                textLayer.name = "定制文字_" + textItems[j] + "_" + (i + 1) + "_" + (j + 1);
+                            }
                         }
                     }
                 } else {
@@ -1415,8 +1450,9 @@ function deselectAllLayers() {
 
 
 
-// 向下复制图层功能
-function duplicateLayerDown() {
+// 多方向复制图层功能
+// direction: 'up', 'down', 'left', 'right'
+function duplicateLayer(direction = 'down') {
     if (!cs) {
         console.error('CSInterface未初始化');
         return;
@@ -1431,9 +1467,35 @@ function duplicateLayerDown() {
         return;
     }
     
-    if (duplicateSpacing < 0.1 || duplicateSpacing > 10) {
-        alert('间距必须在0.1-10cm之间！');
+    if (duplicateSpacing < 0.1 || duplicateSpacing > 100) {
+        alert('间距必须在0.1-100cm之间！');  
         return;
+    }
+    
+    // 根据方向确定位移
+    let offsetX = 0, offsetY = 0;
+    let directionText = '';
+    
+    switch(direction) {
+        case 'up':
+            offsetY = -1;
+            directionText = '向上';
+            break;
+        case 'down':
+            offsetY = 1;
+            directionText = '向下';
+            break;
+        case 'left':
+            offsetX = -1;
+            directionText = '向左';
+            break;
+        case 'right':
+            offsetX = 1;
+            directionText = '向右';
+            break;
+        default:
+            offsetY = 1;
+            directionText = '向下';
     }
     
     const script = `
@@ -1444,10 +1506,9 @@ function duplicateLayerDown() {
                 // 检查是否有选中的图层
                 if (doc.activeLayer) {
                     var originalLayer = doc.activeLayer;
-                    var originalBounds = originalLayer.bounds;
                     var originalName = originalLayer.name;
                     
-                    // 获取文档分辨率用于厘米到像素的转换
+                    // 间距像素值
                     var spacingPixels = Math.round(${duplicateSpacing} * 1);
                     
                     // 复制图层
@@ -1456,8 +1517,8 @@ function duplicateLayerDown() {
                         originalLayer.duplicate();
                         var newLayer = doc.activeLayer;
                         
-                        // 使用translate方法移动图层（向下移动）
-                        newLayer.translate(0, spacingPixels);
+                        // 根据方向移动图层
+                        newLayer.translate(${offsetX} * spacingPixels , ${offsetY} * spacingPixels );
                         
                         // 重命名新图层
                         newLayer.name = originalName + "_复制" + i;
@@ -1490,7 +1551,7 @@ function duplicateLayerDown() {
         }
         
         if (result.startsWith("error:")) {
-            alert("向下复制图层失败: " + result.substring(6));
+            alert(directionText + "复制图层失败: " + result.substring(6));
             return;
         }
         
@@ -1501,11 +1562,28 @@ function duplicateLayerDown() {
         
         if (result.startsWith("success:")) {
             const count = result.substring(8);
-            alert("已成功向下复制 " + count + " 个图层！");
+            alert("已成功" + directionText + "复制 " + count + " 个图层！");
             return;
         }
         
         // 未知结果
-        alert("向下复制完成，但返回了未知结果: " + result);
+        alert(directionText + "复制完成，但返回了未知结果: " + result);
     });
+}
+
+// 各方向复制图层的便捷函数
+function duplicateLayerDown() {
+    duplicateLayer('down');
+}
+
+function duplicateLayerUp() {
+    duplicateLayer('up');
+}
+
+function duplicateLayerLeft() {
+    duplicateLayer('left');
+}
+
+function duplicateLayerRight() {
+    duplicateLayer('right');
 }

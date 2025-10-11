@@ -29,11 +29,11 @@
         <button id="findLayerBtn" class="btn btn-secondary" style="display: none;">🔍 查找图层</button>
     </div>
     
-    <!-- 向下复制功能区域 -->
+    <!-- 多方向复制功能区域 -->
     <div class="duplicate-container">
         <div class="duplicate-header">
-            <h3>📋 向下复制功能</h3>
-            <p>复制当前选中图层到下方指定位置</p>
+            <h3>📋 多方向复制功能</h3>
+            <p>复制当前选中图层到指定方向和位置</p>
         </div>
         <div class="duplicate-controls">
             <div class="control-group">
@@ -44,7 +44,16 @@
                 <label for="duplicateSpacing">间距 (cm):</label>
                 <input type="number" id="duplicateSpacing" min="0.1" max="10" step="0.1" value="3" class="number-input">
             </div>
-            <button id="duplicateDownBtn" class="btn btn-success">⬇️ 向下复制</button>
+            <div class="control-group">
+                <label for="duplicateDirection">复制方向:</label>
+                <select id="duplicateDirection" class="direction-select">
+                    <option value="down">⬇️ 向下</option>
+                    <option value="up">⬆️ 向上</option>
+                    <option value="left">⬅️ 向左</option>
+                    <option value="right">➡️ 向右</option>
+                </select>
+            </div>
+            <button id="duplicateBtn" class="btn btn-success">🔄 执行复制</button>
         </div>
     </div>
     
